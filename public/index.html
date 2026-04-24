@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SSL Certificate Checker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f6fa; color: #333; min-height: 100vh; }
+
+  header { background: #1a1a2e; color: #fff; padding: 18px 32px; display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 1.3rem; font-weight: 600; }
+  header .subtitle { font-size: 0.82rem; color: #aaa; margin-top: 2px; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+
+  /* Upload card */
+  .upload-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.07); padding: 32px; margin-bottom: 28px; }
+  .upload-card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 16px; color: #1a1a2e; }
+
+  .drop-zone {
+    border: 2px dashed #c0c8d8;
+    border-radius: 10px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.dragover { border-color: #2980b9; background: #f0f7ff; }
+  .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .drop-zone .icon { font-size: 2.5rem; margin-bottom: 10px; }
+  .drop-zone .label { color: #555; font-size: 0.95rem; }
+  .drop-zone .label span { color: #2980b9; font-weight: 600; }
+  .drop-zone .file-name { margin-top: 10px; font-size: 0.85rem; color: #2980b9; font-weight: 500; display: none; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 24px; border-radius: 8px; font-size: 0.93rem; font-weight: 600;
+    cursor: pointer; border: none; transition: background .2s, opacity .2s;
+  }
+  .btn-primary { background: #2980b9; color: #fff; margin-top: 16px; }
+  .btn-primary:hover:not(:disabled) { background: #1f6391; }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-success { background: #27ae60; color: #fff; }
+  .btn-success:hover { background: #1e8449; }
+
+  /* Spinner */
+  .spinner-wrap { display: none; text-align: center; padding: 48px; background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.07); margin-bottom: 28px; }
+  .spinner { width: 42px; height: 42px; border: 4px solid #e0e0e0; border-top-color: #2980b9; border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 16px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner-wrap p { color: #666; font-size: 0.9rem; }
+
+  /* Results */
+  .results-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.07); padding: 28px; display: none; }
+  .results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: gap; gap: 12px; }
+  .results-header h2 { font-size: 1rem; font-weight: 600; color: #1a1a2e; }
+
+  .summary { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .stat { background: #f8f9fc; border-radius: 8px; padding: 10px 18px; min-width: 100px; }
+  .stat .num { font-size: 1.6rem; font-weight: 700; }
+  .stat .lbl { font-size: 0.72rem; color: #888; text-transform: uppercase; letter-spacing: .05em; }
+  .stat.s-total .num { color: #2980b9; }
+  .stat.s-match .num { color: #27ae60; }
+  .stat.s-mismatch .num { color: #e74c3c; }
+  .stat.s-error .num { color: #f39c12; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  thead tr { background: #1a1a2e; }
+  th { color: #fff; text-align: left; padding: 11px 12px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid #f0f2f5; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr.row-match { background: #f0fff4; }
+  tr.row-match td:first-child { border-left: 3px solid #27ae60; }
+  tr.row-mismatch { background: #fff5f5; }
+  tr.row-mismatch td:first-child { border-left: 3px solid #e74c3c; }
+  tr.row-error { background: #fffbf0; }
+  tr.row-error td:first-child { border-left: 3px solid #f39c12; }
+  .url-cell a { color: #2980b9; text-decoration: none; word-break: break-all; }
+  .url-cell a:hover { text-decoration: underline; }
+  .err-msg { font-size: 0.78rem; color: #999; margin-top: 3px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+  .badge-match { background: #d4edda; color: #155724; }
+  .badge-mismatch { background: #f8d7da; color: #721c24; }
+  .badge-error { background: #fff3cd; color: #856404; }
+
+  .error-banner { background: #f8d7da; color: #721c24; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>SSL Certificate Checker</h1>
+    <div class="subtitle">Upload an Excel file to verify SSL certificate expiry dates</div>
+  </div>
+</header>
+
+<main>
+  <div class="error-banner" id="errorBanner"></div>
+
+  <div class="upload-card">
+    <h2>Upload Excel File</h2>
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".xlsx,.xls">
+      <div class="icon">📄</div>
+      <div class="label">Drag &amp; drop your Excel file here, or <span>click to browse</span></div>
+      <div class="file-name" id="fileName"></div>
+    </div>
+    <button class="btn btn-primary" id="checkBtn" disabled>
+      <span>🔍</span> Check Certificates
+    </button>
+  </div>
+
+  <div class="spinner-wrap" id="spinnerWrap">
+    <div class="spinner"></div>
+    <p id="spinnerMsg">Checking certificates, please wait…</p>
+  </div>
+
+  <div class="results-card" id="resultsCard">
+    <div class="results-header">
+      <h2>Results</h2>
+      <button class="btn btn-success" id="downloadBtn">⬇ Download HTML Report</button>
+    </div>
+
+    <div class="summary">
+      <div class="stat s-total"><div class="num" id="statTotal">0</div><div class="lbl">Total</div></div>
+      <div class="stat s-match"><div class="num" id="statMatch">0</div><div class="lbl">Match</div></div>
+      <div class="stat s-mismatch"><div class="num" id="statMismatch">0</div><div class="lbl">Mismatch</div></div>
+      <div class="stat s-error"><div class="num" id="statError">0</div><div class="lbl">Error</div></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Test URL</th>
+            <th>Live Cert Expiry</th>
+            <th>Excel Expires On</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script>
+  const fileInput = document.getElementById('fileInput');
+  const dropZone = document.getElementById('dropZone');
+  const fileNameEl = document.getElementById('fileName');
+  const checkBtn = document.getElementById('checkBtn');
+  const spinnerWrap = document.getElementById('spinnerWrap');
+  const resultsCard = document.getElementById('resultsCard');
+  const resultsBody = document.getElementById('resultsBody');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const errorBanner = document.getElementById('errorBanner');
+
+  let selectedFile = null;
+  let reportHtml = '';
+
+  function setFile(file) {
+    if (!file) return;
+    selectedFile = file;
+    fileNameEl.textContent = '✓ ' + file.name;
+    fileNameEl.style.display = 'block';
+    checkBtn.disabled = false;
+  }
+
+  fileInput.addEventListener('change', () => setFile(fileInput.files[0]));
+
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    setFile(e.dataTransfer.files[0]);
+  });
+
+  function showError(msg) {
+    errorBanner.textContent = msg;
+    errorBanner.style.display = 'block';
+  }
+
+  function hideError() {
+    errorBanner.style.display = 'none';
+  }
+
+  checkBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+    hideError();
+    spinnerWrap.style.display = 'block';
+    resultsCard.style.display = 'none';
+    checkBtn.disabled = true;
+
+    const formData = new FormData();
+    formData.append('excel', selectedFile);
+
+    try {
+      const res = await fetch('/check', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (!res.ok) {
+        showError(data.error || 'Server error');
+        return;
+      }
+
+      reportHtml = data.reportHtml;
+      renderResults(data.results);
+    } catch (err) {
+      showError('Request failed: ' + err.message);
+    } finally {
+      spinnerWrap.style.display = 'none';
+      checkBtn.disabled = false;
+    }
+  });
+
+  function renderResults(results) {
+    const total = results.length;
+    const matches = results.filter(r => r.status === 'Match').length;
+    const mismatches = results.filter(r => r.status === 'Mismatch').length;
+    const errors = results.filter(r => r.status === 'Error').length;
+
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statMatch').textContent = matches;
+    document.getElementById('statMismatch').textContent = mismatches;
+    document.getElementById('statError').textContent = errors;
+
+    resultsBody.innerHTML = results.map((r, i) => {
+      const rowClass = r.status === 'Match' ? 'row-match' : r.status === 'Mismatch' ? 'row-mismatch' : 'row-error';
+      const badgeClass = r.status === 'Match' ? 'badge-match' : r.status === 'Mismatch' ? 'badge-mismatch' : 'badge-error';
+      const certExpiry = r.liveCertExpiry || '—';
+      const excelExpiry = r.excelExpiresOn || '—';
+      const errHtml = r.errorMessage ? `<div class="err-msg">${escHtml(r.errorMessage)}</div>` : '';
+      return `<tr class="${rowClass}">
+        <td>${i + 1}</td>
+        <td class="url-cell"><a href="${escHtml(r.url)}" target="_blank">${escHtml(r.url)}</a>${errHtml}</td>
+        <td>${escHtml(certExpiry)}</td>
+        <td>${escHtml(excelExpiry)}</td>
+        <td><span class="badge ${badgeClass}">${escHtml(r.status)}</span></td>
+      </tr>`;
+    }).join('');
+
+    resultsCard.style.display = 'block';
+    resultsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  downloadBtn.addEventListener('click', () => {
+    if (!reportHtml) return;
+    const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const ts = new Date().toISOString().slice(0, 10);
+    a.download = `ssl_report_${ts}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  function escHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+</script>
+</body>
+</html>

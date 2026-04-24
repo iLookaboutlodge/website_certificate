@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Upload temp files (multer)
+uploads/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Claude Code local config
+.claude/settings.local.json
